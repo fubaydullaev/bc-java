@@ -1,0 +1,109 @@
+{
+  "scope": "Existing independent common corpus, including overlapping MAC counts; no PDFs, production profiles or proprietary code.",
+  "files": {
+    "runners/Ozmst285Interop.java": {
+      "sha256": "cf78e1744c0697488e846f3941b855d84d55ee5700094383b2736c308f921fd3",
+      "source_file": "Ozmst285Interop.java",
+      "source_raw_sha256": "9964aed1fbc55fd7cce5d77b06ac9471d22e5ad928724248d315a011f9f43a0c",
+      "adaptation": "Independent review runner; LF normalization and SPDX MIT notice only."
+    },
+    "runners/Ozmst270MacInterop.java": {
+      "sha256": "692c08b15a29a29c8df2ae2a91e151c5a2e649f81b96c99272f41effc3e524f5",
+      "source_file": "Ozmst270MacInterop.java",
+      "source_raw_sha256": "75b15281c7c498873aba6cd0359642f1dd9ee9be9ac3be385b404866b4201b9f",
+      "adaptation": "Independent review runner; LF normalization and SPDX MIT notice only."
+    },
+    "runners/Ozmst270ModesInterop.java": {
+      "sha256": "10b677eb919dfd3c0d6a358bc2a4f2884c1aa5adefa56eaf733afef31c37e7d4",
+      "source_file": "Ozmst270ModesInterop.java",
+      "source_raw_sha256": "12556017fe0fa64cccaf8c4cea3060a2dd9c9809ab778b5b8e4f68572556a83b",
+      "adaptation": "Independent review runner; LF normalization and SPDX MIT notice only."
+    },
+    "runners/Ozmst270Alg1Interop.java": {
+      "sha256": "1f8bd1d3c77630f953a44cd792520173d9f73ee4e89fdbc8c522d66e35272407",
+      "source_file": "Ozmst270Alg1Interop.java",
+      "source_raw_sha256": "8e548612efd7d2ce22d8f3c1ab07da36b664d1aee94a74e2c1b9897eb080d615",
+      "adaptation": "Independent review runner; LF normalization and SPDX MIT notice only."
+    },
+    "data/ozmst285-explicit.vec": {
+      "sha256": "d1bd54f861415257a915588b04f35c696d61bc756cdd14c755d283d6e7c3c8a7",
+      "source_file": "ozmst285-explicit.vec",
+      "source_raw_sha256": "49451f6c5b0026b390cff8b1bc6ff4bf3befee704b981096186268d34ccc0a1d",
+      "provenance": "Derived explicit-parameter regression corpus from independent review; not a new official vector or production profile."
+    },
+    "data/ozmst285-alg1-explicit.vec": {
+      "sha256": "227dfea028c80d8fdfc3dfe6758860ad1ee8df3b31ae68b9df0acbe602ffaffe",
+      "source_file": "ozmst285-alg1-explicit.vec",
+      "source_raw_sha256": "359d2e7686e141dbc21dbe8d589fcf5c1c380ce9e920be79ea4a33902eff773e",
+      "provenance": "Derived explicit-parameter regression corpus from independent review; not a new official vector or production profile."
+    },
+    "data/ozmst270-mac32.vec": {
+      "sha256": "a2265d6e6c608ed1aeacd5e3602947905f153a5055d9f5e2876de098209321d1",
+      "source_file": "ozmst270-mac32.vec",
+      "source_raw_sha256": "246047e9b73304365a3057ce2b8949bbebe44efc7e0050f6a6e2a7dd1437dbf7",
+      "provenance": "Derived explicit-parameter regression corpus from independent review; not a new official vector or production profile."
+    },
+    "data/ozmst270-mac-widths.vec": {
+      "sha256": "e0e057ac22e1bb06f91226a3b01026bdddabd9b29389459a6ae70d9321113b49",
+      "source_file": "ozmst270-mac-widths.vec",
+      "source_raw_sha256": "cb5d486440df45b0f29044821944727058bb8d3705f2349d02fd640d434fc504",
+      "provenance": "Derived explicit-parameter regression corpus from independent review; not a new official vector or production profile."
+    },
+    "data/ozmst270-modes.vec": {
+      "sha256": "650bb3e2e44d49dd18716b62444297c416b36dc65faeaacda0dee5945f25fd83",
+      "source_file": "ozmst270-modes.vec",
+      "source_raw_sha256": "73e020960ea90a04d8f9be719654b41a26b96db8b9d92214f5e7e3c15cd41545",
+      "provenance": "Derived explicit-parameter regression corpus from independent review; not a new official vector or production profile."
+    },
+    "data/ozmst270-alg1.vec": {
+      "sha256": "8326b5729a298f62bdb1cce7663e50451d9a168930501910c78a6866c1b5c354",
+      "source_file": "ozmst270-alg1.vec",
+      "source_raw_sha256": "8326b5729a298f62bdb1cce7663e50451d9a168930501910c78a6866c1b5c354",
+      "provenance": "Derived explicit-parameter regression corpus from independent review; not a new official vector or production profile."
+    }
+  },
+  "runs": [
+    {
+      "class": "Ozmst285Interop",
+      "fixture": "data/ozmst285-explicit.vec",
+      "cases": 68,
+      "success_line": "68 Java explicit-parameter comparisons passed",
+      "label": "digest-alg2"
+    },
+    {
+      "class": "Ozmst285Interop",
+      "fixture": "data/ozmst285-alg1-explicit.vec",
+      "cases": 68,
+      "success_line": "68 Java explicit-parameter comparisons passed",
+      "label": "digest-alg1"
+    },
+    {
+      "class": "Ozmst270MacInterop",
+      "fixture": "data/ozmst270-mac32.vec",
+      "cases": 56,
+      "success_line": "56 Java MAC comparisons passed",
+      "label": "mac32"
+    },
+    {
+      "class": "Ozmst270MacInterop",
+      "fixture": "data/ozmst270-mac-widths.vec",
+      "cases": 1792,
+      "success_line": "1792 Java MAC comparisons passed",
+      "label": "mac-widths"
+    },
+    {
+      "class": "Ozmst270ModesInterop",
+      "fixture": "data/ozmst270-modes.vec",
+      "cases": 152,
+      "success_line": "152 Java mode cases passed in both directions",
+      "label": "modes-alg3"
+    },
+    {
+      "class": "Ozmst270Alg1Interop",
+      "fixture": "data/ozmst270-alg1.vec",
+      "cases": 192,
+      "success_line": "192 Java/reference algorithm 1 cases passed in both directions",
+      "label": "cipher-alg1"
+    }
+  ]
+}

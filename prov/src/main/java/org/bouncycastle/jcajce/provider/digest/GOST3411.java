@@ -1,10 +1,13 @@
 package org.bouncycastle.jcajce.provider.digest;
 
 import org.bouncycastle.asn1.cryptopro.CryptoProObjectIdentifiers;
+import org.bouncycastle.asn1.uz.UZObjectIdentifiers;
 import org.bouncycastle.crypto.CipherKeyGenerator;
 import org.bouncycastle.crypto.digests.GOST3411Digest;
+import org.bouncycastle.crypto.digests.OZMST285Algorithm2Digest;
 import org.bouncycastle.crypto.digests.GOST3411_2012_256Digest;
 import org.bouncycastle.crypto.digests.GOST3411_2012_512Digest;
+import org.bouncycastle.crypto.engines.GOST28147Engine;
 import org.bouncycastle.crypto.macs.HMac;
 import org.bouncycastle.internal.asn1.rosstandart.RosstandartObjectIdentifiers;
 import org.bouncycastle.jcajce.provider.config.ConfigurableProvider;
@@ -34,6 +37,25 @@ public class GOST3411
             Digest d = (Digest)super.clone();
             d.digest = new GOST3411Digest((GOST3411Digest)digest);
 
+            return d;
+        }
+    }
+
+    /** O'zMSt 285 algorithm 2 with its published test substitution table. */
+    static public class DigestTest
+        extends BCMessageDigest
+        implements Cloneable
+    {
+        public DigestTest()
+        {
+            super(new OZMST285Algorithm2Digest(GOST28147Engine.getSBox("D-TEST")));
+        }
+
+        public Object clone()
+            throws CloneNotSupportedException
+        {
+            DigestTest d = (DigestTest)super.clone();
+            d.digest = new OZMST285Algorithm2Digest((OZMST285Algorithm2Digest)digest);
             return d;
         }
     }
@@ -160,6 +182,10 @@ public class GOST3411
             provider.addAlgorithm("Alg.Alias.MessageDigest.GOST", "GOST3411");
             provider.addAlgorithm("Alg.Alias.MessageDigest.GOST-3411", "GOST3411");
             provider.addAlgorithm("Alg.Alias.MessageDigest." + CryptoProObjectIdentifiers.gostR3411, "GOST3411");
+
+            provider.addAlgorithm("MessageDigest.OZMST285-ALG2-TEST", PREFIX + "$DigestTest");
+            provider.addAlgorithm("Alg.Alias.MessageDigest." + UZObjectIdentifiers.ozmst285Algorithm2ParamTest,
+                    "OZMST285-ALG2-TEST");
 
             addHMACAlgorithm(provider, "GOST3411", PREFIX + "$HashMac", PREFIX + "$KeyGenerator");
             addHMACAlias(provider, "GOST3411", CryptoProObjectIdentifiers.gostR3411);

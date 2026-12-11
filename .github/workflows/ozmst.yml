@@ -1,0 +1,46 @@
+name: Ozmst scoped compatibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['core/**', 'prov/**', 'ci/ozmst/**', '.gitattributes', '.github/workflows/ozmst.yml']
+  push:
+    paths: ['core/**', 'prov/**', 'ci/ozmst/**', '.gitattributes', '.github/workflows/ozmst.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  scoped:
+    name: ${{ matrix.os }} / Java ${{ matrix.java }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+        java: ['8', '17', '21']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Check harness failure handling
+        run: python -m unittest discover -s ci/ozmst -p test_harness.py -v
+      - name: Build and execute scoped algorithms and corpus
+        run: python ci/ozmst/run.py --output "${{ runner.temp }}/ozmst-java" --expected-java-major ${{ matrix.java }}
+      - name: Retain execution evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ozmst-java-${{ matrix.os }}-${{ matrix.java }}
+          path: |
+            ${{ runner.temp }}/ozmst-java/*.log
+            ${{ runner.temp }}/ozmst-java/validation.json
+          if-no-files-found: warn

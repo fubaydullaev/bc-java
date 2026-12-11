@@ -1,6 +1,7 @@
 package org.bouncycastle.jcajce.provider.asymmetric;
 
 import org.bouncycastle.asn1.cryptopro.CryptoProObjectIdentifiers;
+import org.bouncycastle.asn1.uz.UZObjectIdentifiers;
 import org.bouncycastle.internal.asn1.rosstandart.RosstandartObjectIdentifiers;
 import org.bouncycastle.jcajce.provider.asymmetric.ecgost.KeyFactorySpi;
 import org.bouncycastle.jcajce.provider.config.ConfigurableProvider;
@@ -55,6 +56,11 @@ public class ECGOST
             addSignatureAlgorithm(provider, "GOST3411",
                     "ECGOST3410", PREFIX + "SignatureSpi",
                     CryptoProObjectIdentifiers.gostR3411_94_with_gostR3410_2001);
+
+            provider.addAlgorithm("Signature.OZMST286WITH285-ALG2-TEST",
+                    PREFIX + "SignatureSpi$ozmst286With285Test");
+            provider.addAlgorithm("Alg.Alias.Signature." + UZObjectIdentifiers.ozmst286With285ParamTest,
+                    "OZMST286WITH285-ALG2-TEST");
 
             provider.addAlgorithm("Signature.NONEWITHECGOST3410",
                     PREFIX + "SignatureSpi$noneEcGost3410");

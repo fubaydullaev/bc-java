@@ -203,14 +203,9 @@ public class GOFBBlockCipher
                 N4 = bytesToint(ofbOutV, 4);
             }
             N3 += C2;
-            N4 += C1;
-            if (N4 < C1)  // addition is mod (2**32 - 1)
-            {
-                if (N4 > 0)
-                {
-                    N4++;
-                }
-            }
+            // End-around carry, including an exact unsigned 2^32 sum.
+            long added = (N4 & 0xffffffffL) + (C1 & 0xffffffffL);
+            N4 = (int)(added + (added >>> 32));
             intTobytes(N3, ofbV, 0);
             intTobytes(N4, ofbV, 4);
 

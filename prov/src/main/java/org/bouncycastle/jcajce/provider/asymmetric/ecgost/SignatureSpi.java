@@ -17,10 +17,12 @@ import org.bouncycastle.crypto.DSAExt;
 import org.bouncycastle.crypto.Digest;
 import org.bouncycastle.crypto.digests.GOST3411Digest;
 import org.bouncycastle.crypto.digests.NullDigest;
+import org.bouncycastle.crypto.engines.GOST28147Engine;
 import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
 import org.bouncycastle.crypto.params.ParametersWithRandom;
 import org.bouncycastle.crypto.signers.ECGOST3410Signer;
 import org.bouncycastle.jcajce.provider.asymmetric.util.BaseInitRandomSignatureSpi;
+import org.bouncycastle.crypto.signers.OZMST286Algorithm2Signer;
 import org.bouncycastle.jcajce.provider.asymmetric.util.ECUtil;
 import org.bouncycastle.jcajce.provider.asymmetric.util.GOST3410Util;
 import org.bouncycastle.jce.interfaces.ECKey;
@@ -42,8 +44,20 @@ public class SignatureSpi
 
     protected SignatureSpi(Digest digest)
     {
+        this(digest, new ECGOST3410Signer());
+    }
+
+    protected SignatureSpi(Digest digest, DSAExt signer)
+    {
         this.digest = digest;
-        this.signer = new ECGOST3410Signer();
+        this.signer = signer;
+    }
+
+    // Allows the OZMST subtype to invalidate its state before key conversion.
+    private void resetSigner(DSAExt next)
+    {
+        digest.reset();
+        signer = next;
     }
 
     protected void engineInitVerify(
@@ -235,6 +249,55 @@ public class SignatureSpi
     throws InvalidKeyException
     {
         return (key instanceof BCECGOST3410PublicKey) ? ((BCECGOST3410PublicKey)key).engineGetKeyParameters() : ECUtil.generatePublicKeyParameter(key);
+    }
+
+    /** O'zMSt 286 algorithm 2 with O'zMSt 285 algorithm 2 test parameters. */
+    static public class ozmst286With285Test
+        extends SignatureSpi
+    {
+        public ozmst286With285Test()
+        {
+            super(new org.bouncycastle.crypto.digests.OZMST285Algorithm2Digest(GOST28147Engine.getSBox("D-TEST")),
+                new OZMST286Algorithm2Signer());
+        }
+
+        protected void engineInitSign(PrivateKey key) throws InvalidKeyException
+        {
+            ((SignatureSpi)this).resetSigner(new OZMST286Algorithm2Signer());
+            try
+            {
+                super.engineInitSign(key);
+            }
+            catch (RuntimeException e)
+            {
+                throw new InvalidKeyException(e.getMessage(), e);
+            }
+        }
+
+        protected void engineInitVerify(PublicKey key) throws InvalidKeyException
+        {
+            ((SignatureSpi)this).resetSigner(new OZMST286Algorithm2Signer());
+            try
+            {
+                super.engineInitVerify(key);
+            }
+            catch (RuntimeException e)
+            {
+                throw new InvalidKeyException(e.getMessage(), e);
+            }
+        }
+
+        protected boolean engineVerify(byte[] signature) throws SignatureException
+        {
+            try
+            {
+                return super.engineVerify(signature);
+            }
+            catch (IllegalStateException e)
+            {
+                throw new SignatureException(e.getMessage(), e);
+            }
+        }
     }
 
     static public class noneEcGost3410

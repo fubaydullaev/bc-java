@@ -253,9 +253,19 @@ public class GOST3411Digest
         System.arraycopy(S, 0, H, 0, H.length);
     }
 
+    protected boolean processEmptyMessageBlock()
+    {
+        return false;
+    }
+
     private void finish()
     {
         Pack.longToLittleEndian(byteCount * 8, L, 0); // get length into L (byteCount * 8 = bitCount)
+
+        if (byteCount == 0 && processEmptyMessageBlock())
+        {
+            processBlock(new byte[32], 0);
+        }
 
         while (xBufOff != 0)
         {
