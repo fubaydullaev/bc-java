@@ -29,6 +29,64 @@ public final class OZMST285Algorithm1_128Core
             process(buffers);byte[] result=new byte[32];pack(buffers[0],result,0);pack(buffers[2],result,16);return result;
         } finally { for(int[] buffer:buffers)if(buffer!=null)Arrays.fill(buffer,0); }
     }
+
+    /**
+     * Hash zero-padded message blocks followed by caller-serialized trailers
+     * (exactly 32 or 64 bytes). The API deliberately selects no standard trailer
+     * encoding. Returns the final 16-byte state, not the working round key.
+     */
+    public static byte[] digestFramed(byte[] message, byte[] trailers, byte[] key)
+    {
+        require16(key);
+        if (message == null || trailers == null ||
+            (trailers.length != 32 && trailers.length != 64))
+        {
+            throw new IllegalArgumentException("Explicit 32- or 64-byte trailers required");
+        }
+        byte[] state = new byte[16], roundKey = key.clone(), block = new byte[16];
+        int messageBlocks = message.length / 16 + (message.length % 16 == 0 ? 0 : 1);
+        try
+        {
+            for (int i = 0; i < messageBlocks + trailers.length / 16; i++)
+            {
+                Arrays.fill(block, (byte)0);
+                if (i < messageBlocks)
+                {
+                    int offset = 16 * i;
+                    System.arraycopy(message, offset, block, 0, Math.min(16, message.length - offset));
+                }
+                else
+                {
+                    System.arraycopy(trailers, 16 * (i - messageBlocks), block, 0, 16);
+                }
+                if (i == 0)
+                {
+                    System.arraycopy(block, 0, state, 0, 16);
+                }
+                else
+                {
+                    byte[] next = transform(state, block, roundKey, key);
+                    try
+                    {
+                        System.arraycopy(next, 0, state, 0, 16);
+                        System.arraycopy(next, 16, roundKey, 0, 16);
+                    }
+                    finally
+                    {
+                        Arrays.fill(next, (byte)0);
+                    }
+                }
+            }
+            return state.clone();
+        }
+        finally
+        {
+            Arrays.fill(state, (byte)0);
+            Arrays.fill(roundKey, (byte)0);
+            Arrays.fill(block, (byte)0);
+        }
+    }
+
     private static void require16(byte[] value)
     { if(value==null||value.length!=16)throw new IllegalArgumentException("Expected 16 packed bytes"); }
 

@@ -54,4 +54,35 @@ public class OZMST285128CoreTest {
             catch(CryptoServiceConstraintsException expected){}
         } finally {CryptoServicesRegistrar.setServicesConstraints(previous);}
     }
+
+    @Test public void testExplicitTrailerFraming() throws Exception
+    {
+        int count = 0;
+        InputStream input=getClass().getResourceAsStream("ozmst285-128-framed.vec");
+        assertNotNull(input);
+        try (BufferedReader reader=new BufferedReader(new InputStreamReader(input,"US-ASCII")))
+        {
+            String line;
+            while ((line=reader.readLine()) != null)
+            {
+                if (line.startsWith("#")) continue;
+                String[] f=line.split("\\|",-1);
+                assertEquals(5,f.length);
+                assertEquals("F",f[0]);
+                byte[] key=Hex.decode(f[1]), message=Hex.decode(f[2]), trailers=Hex.decode(f[3]);
+                byte[] before=trailers.clone();
+                assertArrayEquals(Hex.decode(f[4]),OZMST285Algorithm1_128Core.digestFramed(message,trailers,key));
+                assertArrayEquals(before,trailers);
+                count++;
+            }
+        }
+        assertEquals(96,count);
+        byte[] key=Hex.decode("140102030405060708090a0b0c0d0e0f");
+        for (int length : new int[]{0,16,31,33,63,65})
+        {
+            try { OZMST285Algorithm1_128Core.digestFramed(new byte[0],new byte[length],key); fail(); }
+            catch (IllegalArgumentException expected) {}
+        }
+    }
+
 }
