@@ -456,3 +456,8 @@ PkixPolicyValidator accepts an explicit trust set, leaf-first path,
 validation time, initial policy set, revocation options, certificates/CRLs
 and optional target selector. The calling application supplies a
 configured BC provider; synthetic OID registration is limited to tests.
+
+To reproduce the C# policy corpus, run PolicyExplicitInterop with an
+optional third argument, --export. Retain the pipe-delimited case
+records, excluding the final result summary. Signatures are newly
+generated on each run from the public synthetic fixture keys.
