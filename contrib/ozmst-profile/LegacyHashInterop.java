@@ -32,7 +32,7 @@ public class LegacyHashInterop {
             }
             count++;
         }
-        if (count != 11) throw new IllegalStateException("Unexpected fixture count");
-        System.out.println("Java: 11 legacy and 11 original-policy cases passed");
+        if (count != (args.length == 2 ? Integer.parseInt(args[1]) : 11)) throw new IllegalStateException("Unexpected fixture count");
+        System.out.println("Java: " + count + " legacy and " + count + " original-policy cases passed");
     }
 }
