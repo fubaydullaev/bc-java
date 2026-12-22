@@ -112,6 +112,9 @@ public final class PolicyExplicitInterop {
         b.addExtension(Extension.cRLNumber,false,new CRLNumber(BigInteger.valueOf(number)));
         b.addExtension(Extension.authorityKeyIdentifier,false,new AuthorityKeyIdentifier(spki(issuer)));
         if(base!=null)b.addExtension(Extension.deltaCRLIndicator,true,new CRLNumber(BigInteger.valueOf(base)));
+        if(number==10 && base==null)b.addExtension(Extension.freshestCRL,false,new CRLDistPoint(new DistributionPoint[]{
+            new DistributionPoint(new DistributionPointName(new GeneralNames(new GeneralName(GeneralName.uniformResourceIdentifier,
+                "https://example.test/synthetic-delta.crl"))),null,null)}));
         if(serial!=null)b.addCRLEntry(serial,BEFORE,reason);
         return crl(b.build(signer(issuer,scalar)).getEncoded());
     }

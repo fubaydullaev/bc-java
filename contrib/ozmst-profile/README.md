@@ -461,3 +461,8 @@ To reproduce the C# policy corpus, run PolicyExplicitInterop with an
 optional third argument, --export. Retain the pipe-delimited case
 records, excluding the final result summary. Signatures are newly
 generated on each run from the public synthetic fixture keys.
+
+For native cross-library PKIX tests, the numbered complete CA CRL now
+includes signed Freshest CRL distribution information, allowing OpenSSL
+to select the supplied delta CRL. The Java exporter still validates the
+full corpus before completion; no network retrieval is needed.
