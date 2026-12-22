@@ -6,19 +6,31 @@ package org.bouncycastle.crypto.digests;
  */
 public class OZMST285Algorithm2Digest extends GOST3411Digest
 {
+    private final boolean emptyMessageBlock;
+
     public OZMST285Algorithm2Digest(byte[] sBox)
     {
+        this(sBox, true);
+    }
+
+    /**
+     * Set emptyMessageBlock to false for the legacy E-IMZO two-trailer rule.
+     */
+    public OZMST285Algorithm2Digest(byte[] sBox, boolean emptyMessageBlock)
+    {
         super(checkSBox(sBox));
+        this.emptyMessageBlock = emptyMessageBlock;
     }
 
     public OZMST285Algorithm2Digest(OZMST285Algorithm2Digest other)
     {
         super(other);
+        this.emptyMessageBlock = other.emptyMessageBlock;
     }
 
     protected boolean processEmptyMessageBlock()
     {
-        return true;
+        return emptyMessageBlock;
     }
 
     public org.bouncycastle.util.Memoable copy()

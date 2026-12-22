@@ -8,6 +8,12 @@ import org.bouncycastle.util.encoders.Hex;
 
 /** Reads derived regression fixtures; accepts no production parameter identifiers. */
 public class Ozmst285Interop {
+    private static void checkEmpty(ExtendedDigest digest, byte[] expected) {
+        byte[] out = new byte[32];
+        digest.doFinal(out, 0);
+        if (!Arrays.equals(out, expected)) throw new IllegalStateException("Digest policy mismatch");
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 1) throw new IllegalArgumentException("Expected vector file");
         int count = 0;
@@ -29,6 +35,21 @@ public class Ozmst285Interop {
             ++count;
         }
         if (count != 68) throw new IllegalStateException("Expected 68 fixtures, got " + count);
-        System.out.println(count + " Java explicit-parameter comparisons passed");
+        byte[] table = org.bouncycastle.crypto.engines.GOST28147Engine.getSBox("D-A");
+        byte[] oldEmpty = Hex.decode("3f25bc1fbbce27ca10fb1958f319473ae7e17482c3b53ecf47a7e2de8aabe4c8");
+        byte[] legacyEmpty = Hex.decode("981e5f3ca30c841487830f84fb433e13ac1101569b9c13584ac483234cd656c0");
+        byte[] abc = Hex.decode("b285056dbf18d7392d7677369524dd14747459ed8143997e163b2986f92fd42c");
+        OZMST285Algorithm2Digest legacy = new OZMST285Algorithm2Digest(table, false);
+        OZMST285Algorithm2Digest copied = (OZMST285Algorithm2Digest)legacy.copy();
+        checkEmpty(new OZMST285Algorithm2Digest(table), oldEmpty);
+        checkEmpty(legacy, legacyEmpty);
+        checkEmpty(copied, legacyEmpty);
+        legacy.update((byte)'a');
+        legacy.reset();
+        checkEmpty(legacy, legacyEmpty);
+        legacy.update(new byte[] { 'a', 'b', 'c' }, 0, 3);
+        checkEmpty(legacy, abc);
+        checkEmpty(legacy, legacyEmpty);
+        System.out.println(count + " Java explicit-parameter comparisons plus six empty-policy checks passed");
     }
 }
