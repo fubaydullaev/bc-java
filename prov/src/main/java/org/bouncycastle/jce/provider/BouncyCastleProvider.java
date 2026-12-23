@@ -1,6 +1,8 @@
 package org.bouncycastle.jce.provider;
 
 import java.io.IOException;
+import java.io.File;
+import java.io.FileInputStream;
 import java.security.AccessController;
 import java.security.PrivateKey;
 import java.security.PrivilegedAction;
@@ -17,6 +19,7 @@ import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.bc.BCObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.uz.UZObjectIdentifiers;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.crypto.CryptoServiceConstraintsException;
 import org.bouncycastle.crypto.CryptoServiceProperties;
@@ -26,6 +29,8 @@ import org.bouncycastle.asn1.iana.IANAObjectIdentifiers;
 import org.bouncycastle.internal.asn1.bc.LegacyRoundOids;
 import org.bouncycastle.internal.asn1.isara.IsaraObjectIdentifiers;
 import org.bouncycastle.jcajce.provider.asymmetric.lms.LMSKeyFactorySpi;
+import org.bouncycastle.jcajce.provider.asymmetric.ozmst.Algorithm2Services;
+import org.bouncycastle.jcajce.spec.OZMSTAlgorithm2Profile;
 import org.bouncycastle.jcajce.provider.config.ConfigurableProvider;
 import org.bouncycastle.jcajce.provider.config.ProviderConfiguration;
 import org.bouncycastle.jcajce.provider.symmetric.util.ClassUtil;
@@ -183,6 +188,7 @@ public final class BouncyCastleProvider extends Provider
 
 
     private Map<String, Service> serviceMap = new ConcurrentHashMap<String, Service>();
+    private Algorithm2Services ozmstServices;
 
     /**
      * Construct a new provider.  This should only be required when
@@ -224,6 +230,7 @@ public final class BouncyCastleProvider extends Provider
         loadAlgorithms(KDF_PACKAGE, KDFS);
 
         loadPQCKeys();  // so we can handle certificates containing them.
+        configureOzmstFromProperty();
 
         //
         // X509Store
@@ -313,7 +320,7 @@ public final class BouncyCastleProvider extends Provider
                             serviceMap.put(key, service);
                             serviceMap.put(canonicalKey, service);
                             // remove legacy entry and swap to service entry
-                            BouncyCastleProvider.super.remove(service.getType() + "." + service.getAlgorithm());
+                            BouncyCastleProvider.super.remove(service.getType() + "." + service.getAlgorithm() + " (" + getService(service.getType(), service.getAlgorithm()).getClassName() + ")");
                             BouncyCastleProvider.super.putService(service);
 
                             return service;
@@ -599,6 +606,87 @@ public final class BouncyCastleProvider extends Provider
         addAlgorithm(type, oid, className);
         addAttributes(type + "." + oid, attributes);
         addAttributes(type + ".OID." + oid, attributes);
+    }
+
+    /**
+     * Install caller-supplied OZMST algorithm 2 profiles before using this
+     * provider. BC's public/private key converters are JVM-wide, so this
+     * registration is intentionally immutable and must occur once per JVM.
+     * No national curve or substitution-table assignments are built in.
+     */
+    public synchronized void configureOzmstAlgorithm2(OZMSTAlgorithm2Profile... profiles)
+    {
+        Algorithm2Services services = new Algorithm2Services(profiles);
+        synchronized (Algorithm2Services.class)
+        {
+            services = Algorithm2Services.canonical(services);
+            if (ozmstServices == services)
+            {
+                return;
+            }
+            AsymmetricKeyInfoConverter converter = getKeyInfoConverter(OZMSTAlgorithm2Profile.KEY_OID);
+            if (converter != null && !services.ownsConverter(converter))
+            {
+                throw new IllegalStateException("OZMST key decoder already installed");
+            }
+            java.util.List<Service> entries = services.services(this);
+            for (Service service : entries)
+            {
+                Service previous = getService(service.getType(), service.getAlgorithm());
+                if (previous != null && !isLegacyOzmstTestAlias(service, previous))
+                {
+                    throw new IllegalStateException("OZMST provider service already exists: " + service.getType() + "." + service.getAlgorithm());
+                }
+            }
+            Algorithm2Services.activate(services);
+            for (Service service : entries)
+            {
+                // Explicit registration replaces only the old numeric test alias;
+                // callers of the legacy named service retain its implementation.
+                remove("Alg.Alias." + service.getType() + "." + service.getAlgorithm());
+                putService(service);
+                // These are already Provider.Service instances. Do not route
+                // them through the legacy-entry replacement in getService.
+                serviceMap.put(service.getType() + "." + service.getAlgorithm(), service);
+                serviceMap.put(service.getType() + ".OID." + service.getAlgorithm(), service);
+            }
+            if (converter == null)
+            {
+                addKeyInfoConverter(OZMSTAlgorithm2Profile.KEY_OID, services.new KeyFactory());
+            }
+            ozmstServices = services;
+        }
+    }
+
+    private void configureOzmstFromProperty()
+    {
+        String path = org.bouncycastle.util.Properties.getPropertyValue("org.bouncycastle.ozmst.algorithm2.config");
+        if (path == null)
+        {
+            return;
+        }
+        File file = new File(path);
+        if (!file.isFile() || file.length() > 65536)
+        {
+            throw new IllegalArgumentException("Missing or oversized explicit OZMST profile file");
+        }
+        try (FileInputStream input = new FileInputStream(file))
+        {
+            configureOzmstAlgorithm2(OZMSTAlgorithm2Profile.read(input));
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException("Cannot load explicit OZMST profiles", e);
+        }
+    }
+    private static boolean isLegacyOzmstTestAlias(Service service, Service previous)
+    {
+        return ("Signature".equals(service.getType())
+            && UZObjectIdentifiers.ozmst286With285ParamTest.getId().equals(service.getAlgorithm())
+            && "OZMST286WITH285-ALG2-TEST".equals(previous.getAlgorithm()))
+            || ("MessageDigest".equals(service.getType())
+            && UZObjectIdentifiers.ozmst285Algorithm2ParamTest.getId().equals(service.getAlgorithm())
+            && "OZMST285-ALG2-TEST".equals(previous.getAlgorithm()));
     }
 
     public void addKeyInfoConverter(ASN1ObjectIdentifier oid, AsymmetricKeyInfoConverter keyInfoConverter)

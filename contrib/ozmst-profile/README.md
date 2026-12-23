@@ -466,3 +466,75 @@ For native cross-library PKIX tests, the numbered complete CA CRL now
 includes signed Freshest CRL distribution information, allowing OpenSSL
 to select the supplied delta CRL. The Java exporter still validates the
 full corpus before completion; no network retrieval is needed.
+
+## Opt-in Java provider and standard PKI APIs
+
+The Java fork exposes algorithm 2 key generation, X.509 and PKCS#8 key
+factories, signatures and parameter-specific digests through the standard
+JCA APIs. The key factory and key generator use the known algorithm OID
+`1.2.860.3.15.2.1.2.1`. A caller supplies each numerical domain, S-box,
+curve/hash/signature OID association, and encoding. No production domain
+or table association is installed by default.
+
+Configure a BC provider before use:
+
+    BouncyCastleProvider bc = new BouncyCastleProvider();
+    bc.configureOzmstAlgorithm2(explicitProfiles);
+    Security.addProvider(bc);
+
+Each OZMSTAlgorithm2Profile implements AlgorithmParameterSpec. Use an
+instance when a curve has multiple configured hash profiles. An
+ECGenParameterSpec containing a configured curve OID also works when that
+curve identifies a single profile. Integer key sizes and unconfigured
+curves are rejected. Use the profile's signature OID with Signature or
+JcaContentSignerBuilder. The standard CSR, CMS, PKIX, X.509 and PKCS#12
+APIs use the installed key converters and digest/signature associations.
+The wrapped little-endian key representation and big-endian r/s or s/r
+signature formats are explicit selectable encodings.
+
+Java server processes can instead set a JVM property before provider
+initialization:
+
+    -Dorg.bouncycastle.ozmst.algorithm2.config=/path/to/profile.properties
+
+The file uses ordinary Java properties. Supply a profiles count (1–32)
+and the following fields for each zero-based index. Every field is
+required. Numbers p, a, b, n, h, gx and gy are unsigned hexadecimal;
+sBox contains 256 hexadecimal characters encoding the 128 values of
+eight permutation rows. The index prefix is profile.0., profile.1., etc.
+
+| Field | Value |
+| --- | --- |
+| curveOID | Explicit curve OID |
+| hashOID | Explicit hash-parameter OID |
+| signatureOID | Explicit signature OID |
+| p, a, b, n, h, gx, gy | Explicit domain parameters in hexadecimal |
+| sBox | Explicit substitution table |
+| keyEncoding | LITTLE_ENDIAN_OCTET_STRING |
+| signatureEncoding | BIG_ENDIAN_R_S or BIG_ENDIAN_S_R |
+
+The configuration is immutable within a JVM because the BC X.509 key
+converter registry is JVM-wide. Later providers may use the same
+configuration but a different association is rejected. A bare digest
+OID is available only when exactly one hash parameter is configured;
+standard CMS processing selects the parameter-specific digest. Legacy
+named test services remain available. Opting into the numeric test OID
+binds it to the supplied explicit test profile.
+
+Compile ExplicitProviderInterop.java against the updated BC core, util,
+provider and pkix classes, then run with the existing public corpus:
+
+    java -cp "<compiled BC and test classes>" ExplicitProviderInterop multi-cases.vec pkix.vec cms-operator.vec
+    java -cp "<compiled BC and test classes>" ExplicitProviderInterop multi-cases.vec pkix.vec cms-operator.vec startup
+
+The second invocation starts the BC provider from a temporary explicit
+profile file. Both modes verify 5 key-generation profiles, 60 certificate
+signatures, 20 PKCS#10 requests, 40 generated CMS signatures, 20 PKCS#12
+roundtrips, 40 accepted and 20 revoked PKIX paths, 80 independent CMS
+signer verifications and 88 rejected boundary cases. The original 76
+OZmSt unit tests also passed with profile configuration disabled.
+
+The numerical parameters used by these tests are public synthetic
+fixtures. Positive enrollment and signing inside the deployed EJBCA
+and SignServer applications still require installing the updated BC
+provider and compatible application key/profile configuration.

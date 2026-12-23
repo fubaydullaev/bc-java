@@ -3,6 +3,7 @@ package org.bouncycastle.cms;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.bouncycastle.jcajce.provider.asymmetric.ozmst.Algorithm2Services;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.bc.BCObjectIdentifiers;
 import org.bouncycastle.asn1.bsi.BSIObjectIdentifiers;
@@ -336,6 +337,15 @@ public class DefaultCMSSignatureAlgorithmNameGenerator
 
     public String getSignatureName(AlgorithmIdentifier digestAlg, AlgorithmIdentifier encryptionAlg)
     {
+        AlgorithmIdentifier explicit = Algorithm2Services.digestIdentifier(encryptionAlg);
+        if (explicit != null)
+        {
+            if (!explicit.equals(digestAlg))
+            {
+                throw new IllegalArgumentException("OZMST CMS digest and signature profiles differ");
+            }
+            return encryptionAlg.getAlgorithm().getId();
+        }
         ASN1ObjectIdentifier encryptionAlgOID = encryptionAlg.getAlgorithm();
 
         String simpleAlgName = (String)simpleAlgs.get(encryptionAlgOID);

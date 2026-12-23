@@ -23,6 +23,7 @@ import java.util.Map;
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 
+import org.bouncycastle.jcajce.provider.asymmetric.ozmst.Algorithm2Services;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1Integer;
@@ -385,6 +386,20 @@ class OperatorHelper
     {
         MessageDigest dig;
 
+        String explicitName;
+        try
+        {
+            explicitName = Algorithm2Services.digestServiceName(digAlgId);
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new NoSuchAlgorithmException("Invalid explicit OZMST digest parameters", e);
+        }
+        if (explicitName != null)
+        {
+            return helper.createMessageDigest(explicitName);
+        }
+
         try
         {
             if (digAlgId.getAlgorithm().equals(NISTObjectIdentifiers.id_shake256_len))
@@ -443,6 +458,17 @@ class OperatorHelper
         throws GeneralSecurityException
     {
         String sigName = getSignatureName(sigAlgId);
+        try
+        {
+            if (Algorithm2Services.digestIdentifier(sigAlgId) != null)
+            {
+                sigName = sigAlgId.getAlgorithm().getId();
+            }
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new NoSuchAlgorithmException("Invalid explicit OZMST signature parameters", e);
+        }
         Signature sig;
 
         try

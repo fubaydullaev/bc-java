@@ -13,6 +13,7 @@ import java.security.spec.PSSParameterSpec;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.bouncycastle.jcajce.provider.asymmetric.ozmst.Algorithm2Services;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1OctetString;
@@ -131,6 +132,11 @@ class X509SignatureUtil
     static String getSignatureName(AlgorithmIdentifier sigAlgId)
     {
         ASN1ObjectIdentifier sigAlgOid = sigAlgId.getAlgorithm();
+        if (Algorithm2Services.signatureIdentifier(sigAlgOid.getId()) != null)
+        {
+            Algorithm2Services.digestIdentifier(sigAlgId); // Enforce absent signature parameters.
+            return sigAlgOid.getId();
+        }
         ASN1Encodable params = sigAlgId.getParameters();
 
         if (!isAbsentOrEmptyParameters(params))

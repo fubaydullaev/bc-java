@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import org.bouncycastle.jcajce.provider.asymmetric.ozmst.Algorithm2Services;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -349,6 +350,11 @@ public class DefaultDigestAlgorithmIdentifierFinder
 
     public AlgorithmIdentifier find(AlgorithmIdentifier sigAlgId)
     {
+        AlgorithmIdentifier explicit = Algorithm2Services.digestIdentifier(sigAlgId);
+        if (explicit != null)
+        {
+            return explicit;
+        }
         ASN1ObjectIdentifier sigAlgOid = sigAlgId.getAlgorithm();
 
         if (shake256oids.contains(sigAlgOid))

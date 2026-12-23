@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import org.bouncycastle.jcajce.provider.asymmetric.ozmst.Algorithm2Services;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -629,7 +630,7 @@ public class DefaultSignatureAlgorithmIdentifierFinder
      */
     public boolean hasAlgorithm(String sigAlgName)
     {
-        return algorithms.containsKey(Strings.toUpperCase(sigAlgName));
+        return algorithms.containsKey(Strings.toUpperCase(sigAlgName)) || Algorithm2Services.signatureIdentifier(sigAlgName) != null;
     }
 
     public AlgorithmIdentifier find(String sigAlgName)
@@ -638,6 +639,11 @@ public class DefaultSignatureAlgorithmIdentifierFinder
         ASN1ObjectIdentifier sigOID = (ASN1ObjectIdentifier)algorithms.get(algorithmName);
         if (sigOID == null)
         {
+            AlgorithmIdentifier explicit = Algorithm2Services.signatureIdentifier(sigAlgName);
+            if (explicit != null)
+            {
+                return explicit;
+            }
             throw new IllegalArgumentException("Unknown signature type requested: " + sigAlgName);
         }
 
