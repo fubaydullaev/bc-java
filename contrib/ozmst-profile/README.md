@@ -538,3 +538,32 @@ The numerical parameters used by these tests are public synthetic
 fixtures. Positive enrollment and signing inside the deployed EJBCA
 and SignServer applications still require installing the updated BC
 provider and compatible application key/profile configuration.
+
+## Local deployment bundle for application integration tests
+
+The explicit Java provider has been tested inside isolated EJBCA and
+SignServer installations. Prepare the local, unsigned test JARs using
+the matching compiled BC core/provider classes, util/pkix classes, the
+source roots, and public stock resource JARs. The bundle is a local test
+artifact. It is distinct from a signed upstream BC distribution.
+
+Place the stock application root resource archives (bcprov.jar,
+bcutil.jar and bcpkix.jar) in the output directory's stock subdirectory,
+named bcprov-root.jar, bcutil-root.jar and bcpkix-root.jar. Then run:
+
+    python -B prepare-deployment-bundle.py BUNDLE CORE_PROV_CLASSES UTIL_PKIX_OVERLAY_CLASSES BASE_SOURCE_ROOT FORK_SOURCE_ROOT .
+
+The script classifies compiled classes by their SourceFile attribute,
+creates three local JARs, writes inventories of stock class entries that
+are absent from the newer fork, and generates synthetic-profiles.properties
+from the public multi-specimens.json and multi-cases.vec files. It does not
+copy vendor signatures or multi-release code from the stock archives.
+
+Compile and run ExplicitProviderInterop against just the three resulting
+JARs to verify the bundle before mounting it. DeploymentFixture.java can
+generate a public synthetic CSR and a disposable PKCS#12 signer from
+pkix.vec. Run it with the explicit profile property and pass the input
+vector, PKCS#12 output path and CSR output path. The private key is a
+public synthetic test scalar and the output is solely for isolated tests.
+The SignServer cross-application workflow uses a newly generated key
+inside the deployed token and exports only its CSR and public results.
