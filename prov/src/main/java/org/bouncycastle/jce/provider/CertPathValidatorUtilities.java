@@ -1056,6 +1056,22 @@ class CertPathValidatorUtilities
             }
         }
 
+        // Same-name issuers may use different signing keys during CA
+        // rollover. Restrict candidates before signature verification;
+        // processCRLC still requires matching identifiers after verification.
+        byte[] authority = completeCRL.getExtensionValue(AUTHORITY_KEY_IDENTIFIER);
+        if (authority != null)
+        {
+            for (Iterator it = deltaCRLs.iterator(); it.hasNext(); )
+            {
+                X509CRL candidate = (X509CRL)it.next();
+                byte[] candidateAuthority = candidate.getExtensionValue(AUTHORITY_KEY_IDENTIFIER);
+                if (candidateAuthority != null && !org.bouncycastle.util.Arrays.areEqual(authority, candidateAuthority))
+                {
+                    it.remove();
+                }
+            }
+        }
         return deltaCRLs;
     }
 

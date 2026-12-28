@@ -9,11 +9,11 @@ import org.bouncycastle.asn1.x509.ReasonFlags;
 class ReasonsMask
 {
     /**
-     * A mask with all revocation reasons.
+     * All defined revocation reasons. The unused bit is not a reason to cover.
      */
     static final int ALL_REASONS = ReasonFlags.aACompromise | ReasonFlags.affiliationChanged |
         ReasonFlags.cACompromise | ReasonFlags.certificateHold | ReasonFlags.cessationOfOperation |
-        ReasonFlags.keyCompromise | ReasonFlags.privilegeWithdrawn | ReasonFlags.unused | ReasonFlags.superseded;
+        ReasonFlags.keyCompromise | ReasonFlags.privilegeWithdrawn | ReasonFlags.superseded;
 
     private int _reasons;
 

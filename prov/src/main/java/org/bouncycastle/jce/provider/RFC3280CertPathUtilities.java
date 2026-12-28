@@ -1705,7 +1705,17 @@ class RFC3280CertPathUtilities
                 // (k)
                 if (certStatus.isRevoked() && certStatus.getReason() == CRLReason.removeFromCRL)
                 {
-                    certStatus.setUnrevoked();
+                    // A delta must not erase a permanent base revocation.
+                    CertStatus prior = new CertStatus();
+                    processCRLJ(validityDate, crl, cert, prior);
+                    if (prior.isRevoked() && prior.getReason() != CRLReason.certificateHold)
+                    {
+                        certStatus.setRevoked(prior.getRevocationDate(), prior.getReason());
+                    }
+                    else
+                    {
+                        certStatus.setUnrevoked();
+                    }
                 }
 
                 // update reasons mask

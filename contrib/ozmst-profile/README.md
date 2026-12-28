@@ -567,3 +567,38 @@ vector, PKCS#12 output path and CSR output path. The private key is a
 public synthetic test scalar and the output is solely for isolated tests.
 The SignServer cross-application workflow uses a newly generated key
 inside the deployed token and exports only its CSR and public results.
+
+### Linked-signing key CRL rollover
+
+Build this fork's Java provider, then compile LinkedListsInterop.java
+with PkixExplicitInterop.java and PkixPolicyValidator.java on the test
+classpath. Start a fresh JVM for each order:
+
+    java -cp <test-classpath> LinkedListsInterop multi-cases.vec linked-lists.vec
+    java -cp <test-classpath> LinkedListsInterop multi-cases.vec linked-lists.vec --reverse
+
+The record uses the Botan fork's prepare_botan_delta.py --rollover
+inventory. It contains three synthetic certificates and 34 CRLs per
+row, with 20 explicit test profiles. Validation uses 2026-12-22
+00:00:00 UTC. The original issuer is the only anchor. The CA link is
+an untrusted certificate, even though it has the same subject name
+as the anchor. The reserved .invalid URI is a fixture value. Run
+with external CRL retrieval disabled.
+
+Each of 760 cases checks CRL evidence under the supplied signing keys.
+The adapter checks the previous leaf and the CA link as separate PKIX
+targets and requires every supplied complete key group to pass. Matching
+authority identifiers only organize candidates. The path validator
+still verifies the certificate and CRL signatures. The mixed-key control
+also supplies the different-key delta directly to the provider: a release
+from the old key must leave the replacement authority's hold in effect.
+
+The main Java provider excludes the unused reason flag from mandatory
+coverage, filters delta candidates by authority identifier and preserves
+a permanent base revocation when a delta attempts to remove it. The
+runner requires an explicit revoked target for signer and leaf cases,
+including the permanent base entry. It checks diagnostic text on this
+provider version. This direct, same-name test policy requires independent
+checks of both authorities. Default PKIX can stop on the first list with
+full coverage. Both orders passed with 120 valid cases, 260 revoked links
+and 200 revoked leaves. These are bounded synthetic tests.
