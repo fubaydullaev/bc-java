@@ -827,7 +827,7 @@ class CertPathValidatorUtilities
         Integer reasonCode = null;
         if (crl_entry.hasExtensions())
         {
-            checkCRLEntryCriticalExtensions(crl_entry, "CRL entry has unsupported critical extensions.");
+            checkCRLEntryCriticalExtensions(crl_entry, "CRL entry has unsupported critical extensions.", isIndirect);
 
             try
             {
@@ -857,81 +857,91 @@ class CertPathValidatorUtilities
         }
     }
 
-    /**
-     * Find the entry of an indirect CRL for the certificate with the given serial number and issuer.
-     * An indirect CRL (RFC 5280 sec. 5.2.5) lists certificates from more than one issuer and a serial
-     * number is only unique within its issuer, so the entry cannot be located by serial number alone:
-     * an entry carrying the serial number is the certificate's only if it applies to the certificate's
-     * issuer, the one named by its certificateIssuer extension or inherited from the entries before it
-     * (sec. 5.3.3). The lookup by serial number is tried first, as it avoids building the set of all
-     * entries, and every entry carrying the serial number is checked when that is not conclusive.
-     *
-     * @return the entry naming the certificate, or null if the CRL carries none.
-     */
+    // An unordered entry set cannot reconstruct certificateIssuer inheritance.
+    // Scan the signed sequence first, then locate the exact provider entry.
     private static X509CRLEntry getIndirectCRLEntry(X509CRL crl, BigInteger serialNumber, X500Name certIssuer)
         throws AnnotatedException
     {
-        X509CRLEntry entry = crl.getRevokedCertificate(serialNumber);
-        if (entry == null ? isIssuerBlindLookup(crl) : certIssuer.equals(getEntryIssuer(crl, entry)))
-        {
-            return entry;
-        }
-
-        Set entries = crl.getRevokedCertificates();
-        if (entries == null)
-        {
-            return null;
-        }
-
-        for (Iterator it = entries.iterator(); it.hasNext();)
-        {
-            entry = (X509CRLEntry)it.next();
-            if (serialNumber.equals(entry.getSerialNumber()) && certIssuer.equals(getEntryIssuer(crl, entry)))
-            {
-                return entry;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The BC CRL's getRevokedCertificate(BigInteger) returns the first entry with the serial number
-     * whichever issuer it applies to, so a null from it means no entry carries the serial number. The
-     * JDK's looks only at the entries of the CRL issuer, so a null from it says nothing about those of
-     * the other issuers of an indirect CRL.
-     */
-    private static boolean isIssuerBlindLookup(X509CRL crl)
-    {
-        return crl.getClass().getName().startsWith("org.bouncycastle.jcajce.provider.asymmetric.x509.");
-    }
-
-    /**
-     * Return the issuer of the certificate an entry of an indirect CRL applies to.
-     */
-    private static X500Name getEntryIssuer(X509CRL crl, X509CRLEntry entry)
-        throws AnnotatedException
-    {
-        X500Principal certificateIssuer;
         try
         {
-            certificateIssuer = entry.getCertificateIssuer();
+            X500Name issuer = PrincipalUtils.getIssuerPrincipal(crl);
+            org.bouncycastle.asn1.x509.TBSCertList tbs =
+                org.bouncycastle.asn1.x509.TBSCertList.getInstance(crl.getTBSCertList());
+            byte[] match = null;
+            for (org.bouncycastle.asn1.x509.TBSCertList.CRLEntry entry : tbs.getRevokedCertificates())
+            {
+                org.bouncycastle.asn1.x509.Extensions extensions = entry.getExtensions();
+                if (extensions != null)
+                {
+                    for (org.bouncycastle.asn1.ASN1ObjectIdentifier oid : extensions.getCriticalExtensionOIDs())
+                    {
+                        if (!Extension.certificateIssuer.equals(oid))
+                        {
+                            throw new AnnotatedException("Unsupported critical extension on indirect CRL entry.");
+                        }
+                    }
+                }
+                Extension marker = extensions == null ? null : extensions.getExtension(Extension.certificateIssuer);
+                if (marker != null)
+                {
+                    if (!marker.isCritical())
+                    {
+                        throw new AnnotatedException("Non-critical certificateIssuer in indirect CRL.");
+                    }
+                    issuer = null;
+                    for (GeneralName name : GeneralNames.getInstance(marker.getParsedValue()).getNames())
+                    {
+                        if (name.getTagNo() == GeneralName.directoryName)
+                        {
+                            X500Name next = X500Name.getInstance(name.getName());
+                            if (issuer != null && !issuer.equals(next))
+                            {
+                                throw new AnnotatedException("Ambiguous CRL certificate issuer.");
+                            }
+                            issuer = next;
+                        }
+                    }
+                    if (issuer == null)
+                    {
+                        throw new AnnotatedException("Missing CRL certificate issuer directoryName.");
+                    }
+                }
+                if (entry.getUserCertificate().hasValue(serialNumber) && certIssuer.equals(issuer))
+                {
+                    if (match != null)
+                    {
+                        throw new AnnotatedException("Duplicate indirect CRL issuer and serial.");
+                    }
+                    match = entry.getEncoded("DER");
+                }
+            }
+            if (match == null)
+            {
+                return null;
+            }
+            Set entries = crl.getRevokedCertificates();
+            if (entries != null)
+            {
+                for (Iterator it = entries.iterator(); it.hasNext(); )
+                {
+                    X509CRLEntry candidate = (X509CRLEntry)it.next();
+                    if (serialNumber.equals(candidate.getSerialNumber()) &&
+                        org.bouncycastle.util.Arrays.areEqual(match, candidate.getEncoded()))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+            throw new AnnotatedException("Indirect CRL entry unavailable.");
         }
-        catch (RuntimeException e)
+        catch (AnnotatedException e)
         {
-            // getCertificateIssuer() builds a new X500Principal from the entry's certificateIssuer
-            // DN, which can throw an unchecked IllegalArgumentException on a name that decodes
-            // structurally but is semantically invalid. Fail closed with the checked contract type
-            // rather than let it escape (or swallow it to null, which would fail revocation open).
-            throw new AnnotatedException("CRL entry certificate issuer could not be parsed.", e);
+            throw e;
         }
-
-        if (certificateIssuer == null)
+        catch (Exception e)
         {
-            return PrincipalUtils.getIssuerPrincipal(crl);
+            throw new AnnotatedException("Cannot decode indirect CRL issuer.", e);
         }
-
-        return PrincipalUtils.getX500Name(certificateIssuer);
     }
 
     /**
@@ -1502,9 +1512,18 @@ class CertPathValidatorUtilities
         }
     }
 
-    static void checkCRLEntryCriticalExtensions(X509CRLEntry crlEntry, String exceptionMessage)
+    static void checkCRLEntryCriticalExtensions(X509CRLEntry crlEntry, String exceptionMessage, boolean indirect)
         throws AnnotatedException
     {
+        if (indirect)
+        {
+            Set critical = crlEntry.getCriticalExtensionOIDs();
+            if (critical != null && critical.size() == 1 && critical.contains(Extension.certificateIssuer.getId()))
+            {
+                // Parsed and matched in getIndirectCRLEntry before this point.
+                return;
+            }
+        }
         if (crlEntry.hasUnsupportedCriticalExtension())
         {
             throw new AnnotatedException(exceptionMessage);

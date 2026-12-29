@@ -602,3 +602,13 @@ provider version. This direct, same-name test policy requires independent
 checks of both authorities. Default PKIX can stop on the first list with
 full coverage. Both orders passed with 120 valid cases, 260 revoked links
 and 200 revoked leaves. These are bounded synthetic tests.
+
+## Named CRL rollover
+
+The offline named-lists.vec corpus covers 41 checks per synthetic profile
+(820 total). Only the original issuer is pinned. Cases include a same-name
+replacement key, delegated CRL signing, independent signer status, named
+distribution points, reason coverage and delta lists. Run NamedInterop with multi-cases.vec and named-lists.vec. For 240 additional checks pass multi-cases.vec issuer-controls.vec --issuer-controls instead. These exercise issuer inheritance, repeated serials, malformed issuer markers and unsupported critical entry extensions.
+
+The fixtures use public test keys and reserved names. They establish no
+production parameter assignments or hardware compatibility.
