@@ -585,7 +585,7 @@ an untrusted certificate, even though it has the same subject name
 as the anchor. The reserved .invalid URI is a fixture value. Run
 with external CRL retrieval disabled.
 
-Each of 760 cases checks CRL evidence under the supplied signing keys.
+Each of 860 cases checks CRL evidence under the supplied signing keys.
 The adapter checks the previous leaf and the CA link as separate PKIX
 targets and requires every supplied complete key group to pass. Matching
 authority identifiers only organize candidates. The path validator
@@ -600,8 +600,10 @@ runner requires an explicit revoked target for signer and leaf cases,
 including the permanent base entry. It checks diagnostic text on this
 provider version. This direct, same-name test policy requires independent
 checks of both authorities. Default PKIX can stop on the first list with
-full coverage. Both orders passed with 120 valid cases, 260 revoked links
-and 200 revoked leaves. These are bounded synthetic tests.
+full coverage. Both orders passed with 160 valid cases, 260 revoked links
+and 200 revoked leaves. Sixty cases require a signed conflict diagnostic for
+complete, delta and partitioned delta evidence. Duplicate copies of a
+complete list or a hold release remain acceptable. These are bounded synthetic tests.
 
 ## Named CRL rollover
 

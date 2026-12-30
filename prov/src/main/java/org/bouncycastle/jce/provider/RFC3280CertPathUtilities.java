@@ -585,6 +585,50 @@ class RFC3280CertPathUtilities
         throw new AnnotatedException("Cannot verify CRL.", lastException);
     }
 
+    private static final class SignedConflictException extends AnnotatedException
+    {
+        SignedConflictException()
+        {
+            super("Conflicting signed CRLs.");
+        }
+    }
+
+    private static void checkSignedConflicts(X509CRL list, Set candidates, PublicKey key)
+        throws AnnotatedException
+    {
+        byte[] number = list.getExtensionValue(CRL_NUMBER);
+        if (number == null)
+        {
+            return;
+        }
+        byte[] scope = list.getExtensionValue(ISSUING_DISTRIBUTION_POINT);
+        for (Iterator it = candidates.iterator(); it.hasNext();)
+        {
+            X509CRL other = (X509CRL)it.next();
+            if (list == other || !java.util.Arrays.equals(number, other.getExtensionValue(CRL_NUMBER))
+                || !java.util.Arrays.equals(scope, other.getExtensionValue(ISSUING_DISTRIBUTION_POINT))
+                || !list.getIssuerX500Principal().equals(other.getIssuerX500Principal()))
+            {
+                continue;
+            }
+            try
+            {
+                if (other.hasUnsupportedCriticalExtension()
+                    || java.util.Arrays.equals(list.getTBSCertList(), other.getTBSCertList()))
+                {
+                    continue;
+                }
+                other.verify(key);
+            }
+            catch (Exception e)
+            {
+                // A different signing key does not establish a contradiction.
+                continue;
+            }
+            throw new SignedConflictException();
+        }
+    }
+
     protected static X509CRL processCRLH(
         Set deltacrls,
         PublicKey key)
@@ -598,12 +642,14 @@ class RFC3280CertPathUtilities
             try
             {
                 crl.verify(key);
-                return crl;
             }
             catch (Exception e)
             {
                 lastException = e;
+                continue;
             }
+            checkSignedConflicts(crl, deltacrls, key);
+            return crl;
         }
 
         if (lastException != null)
@@ -1676,6 +1722,7 @@ class RFC3280CertPathUtilities
 
                 // (b) (2)
                 processCRLB2(dp, cert, crl);
+                checkSignedConflicts(crl, crls, key);
 
                 if (paramsPKIX.isUseDeltasEnabled())
                 {
@@ -1722,6 +1769,10 @@ class RFC3280CertPathUtilities
                 reasonsMask.addReasons(interimReasonsMask);
 
                 validCrlFound = true;
+            }
+            catch (SignedConflictException e)
+            {
+                throw e;
             }
             catch (AnnotatedException e)
             {
@@ -1830,6 +1881,10 @@ class RFC3280CertPathUtilities
                             workingPublicKey, certStatus, reasonsMask, certPathCerts, helper);
                         validCrlFound = true;
                     }
+                    catch (SignedConflictException e)
+                    {
+                        throw e;
+                    }
                     catch (AnnotatedException e)
                     {
                         lastException = e;
@@ -1868,6 +1923,10 @@ class RFC3280CertPathUtilities
                 checkCRL(params, dp, paramsPKIXClone, currentDate, validityDate, cert, sign, workingPublicKey,
                     certStatus, reasonsMask, certPathCerts, helper);
                 validCrlFound = true;
+            }
+            catch (SignedConflictException e)
+            {
+                throw e;
             }
             catch (AnnotatedException e)
             {

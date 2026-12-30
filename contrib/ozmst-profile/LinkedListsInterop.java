@@ -33,6 +33,9 @@ public final class LinkedListsInterop {
             return "ok";
         } catch(CertPathValidatorException failure) {
             if(failure.getIndex()!=0) throw failure;
+            for(Throwable cause=failure;cause!=null;cause=cause.getCause()){
+                if("Conflicting signed CRLs.".equals(cause.getMessage())) return "0:Conflicting signed CRLs.";
+            }
             return failure.getIndex()+":"+failure.getMessage();
         }
     }
@@ -87,6 +90,7 @@ public final class LinkedListsInterop {
             }
         }
         if(valid!=wanted.equals("VERIFIED") || revokedSigner!=wanted.equals("CRL_SIGNER_REVOKED")
+                || detail.toString().contains("Conflicting signed CRLs.")!=wanted.equals("CONFLICT")
                 || revokedLeaf!=wanted.equals("CERT_IS_REVOKED") || (!valid && detail.length()==0)){
             throw new IllegalStateException(label+" expected "+wanted+detail);
         }
@@ -96,6 +100,11 @@ public final class LinkedListsInterop {
         if(revokedLeaf) leafRevocations++;
     }
     private void run() throws Exception {
+        test("Complete conflict","CONFLICT",true,9,10,11);
+        test("Delta conflict","CONFLICT",true,3,4,5);
+        test("Partition conflict","CONFLICT",true,9,10,14,15);
+        test("Duplicate complete","VERIFIED",true,9,9,10);
+        test("Duplicate release","VERIFIED",true,35,36,36);
         test("Original issuer", "VERIFIED", false, 18);
         test("Missing rollover certificate", "CRL_BAD_SIGNATURE", false, 3);
         test("Replacement complete list", "VERIFIED", true, 3);
@@ -146,7 +155,7 @@ public final class LinkedListsInterop {
             new LinkedListsInterop(cf,row).run();
             count++;
         }
-        if(count!=20 || tested!=760 || accepted!=120 || signerRevocations!=260 || leafRevocations!=200)
+        if(count!=20 || tested!=860 || accepted!=160 || signerRevocations!=260 || leafRevocations!=200)
             throw new IllegalStateException("Unexpected profile inventory");
         System.out.println(tested+" checks, "+accepted+" valid, "+signerRevocations+" revoked signers, "
             +leafRevocations+" revoked leaves");
