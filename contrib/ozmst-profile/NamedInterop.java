@@ -44,7 +44,10 @@ public final class NamedInterop {
             } catch (CertPathValidatorException ex) {
                 if (ex.getIndex() != 0) throw ex;
                 message = ex.getMessage();
-                result = message.startsWith("Certificate revocation after ") ? "revoked" : "reject";
+                for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                    if ("Conflicting signed CRLs.".equals(cause.getMessage())) message = cause.getMessage();
+                }
+                result = "Conflicting signed CRLs.".equals(message) ? "conflict" : message.startsWith("Certificate revocation after ") ? "revoked" : "reject";
                 break;
             }
         }
@@ -82,6 +85,16 @@ public final class NamedInterop {
             test("No replacement", 2, new int[] {  }, new int[] { 7, 11 }, "reject", 2);
             test("Revoked replacement", 2, new int[] { 1 }, new int[] { 8, 11 }, "revoked", 1);
             test("Delta revoked replacement", 2, new int[] { 1 }, new int[] { 7, 29, 11 }, "revoked", 1);
+            test("Forward Complete", 3, new int[] { 1, 4 }, new int[] { 7, 9, 18, 19 }, "conflict", 3);
+            test("Reverse Complete", 3, new int[] { 1, 4 }, new int[] { 19, 18, 9, 7 }, "conflict", 3);
+            test("Forward Delta", 3, new int[] { 1, 4 }, new int[] { 7, 9, 18, 21, 22 }, "conflict", 3);
+            test("Reverse Delta", 3, new int[] { 1, 4 }, new int[] { 22, 21, 18, 9, 7 }, "conflict", 3);
+            test("Forward Partition", 3, new int[] { 1, 4 }, new int[] { 7, 9, 25, 26, 27 }, "conflict", 3);
+            test("Reverse Partition", 3, new int[] { 1, 4 }, new int[] { 27, 26, 25, 9, 7 }, "conflict", 3);
+            test("Forward Duplicate", 3, new int[] { 1, 4 }, new int[] { 7, 9, 18, 18 }, "valid", 3);
+            test("Reverse Duplicate", 3, new int[] { 1, 4 }, new int[] { 18, 18, 9, 7 }, "valid", 3);
+            test("Forward Wrong key alternative", 3, new int[] { 1, 4 }, new int[] { 7, 9, 18, 28 }, "valid", 3);
+            test("Reverse Wrong key alternative", 3, new int[] { 1, 4 }, new int[] { 28, 18, 9, 7 }, "valid", 3);
             test("Indirect complete", 3, new int[] { 1, 4 }, new int[] { 7, 9, 18 }, "valid", 3);
             test("Indirect complete revoked", 3, new int[] { 1, 4 }, new int[] { 7, 9, 19 }, "revoked", 3);
             test("Other issuer serial collision", 3, new int[] { 1, 4 }, new int[] { 7, 9, 20 }, "valid", 3);
@@ -125,6 +138,6 @@ public final class NamedInterop {
             profiles++;
         }
         System.out.println(checks + " named rollover checks, " + mismatches + " unexpected outcomes");
-        if (profiles != 20 || checks != (controls ? 240 : 820) || mismatches != 0) throw new IllegalStateException("Named rollover mismatch");
+        if (profiles != 20 || checks != (controls ? 240 : 1020) || mismatches != 0) throw new IllegalStateException("Named rollover mismatch");
     }
 }
