@@ -9,6 +9,7 @@ import java.util.*;
 import org.bouncycastle.asn1.*;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.crypto.digests.OZMST285Algorithm2Digest;
 import org.bouncycastle.crypto.engines.GOST28147Engine;
 import org.bouncycastle.crypto.params.*;
@@ -134,6 +135,19 @@ public final class PkixExplicitInterop {
         @Deprecated protected void engineSetParameter(String n,Object v){throw new UnsupportedOperationException();}
         @Deprecated protected Object engineGetParameter(String n){throw new UnsupportedOperationException();}
     }
+    /** Process-local synthetic policy. Raw SignatureSpi receives no AlgorithmIdentifier. */
+    static boolean acceptsSignature(AlgorithmIdentifier outer, AlgorithmIdentifier inner, PublicKey anchor) {
+        if(!(anchor instanceof TestPublic) || !outer.equals(inner) || outer.getParameters()!=null)
+            return false;
+        SubjectPublicKeyInfo info=SubjectPublicKeyInfo.getInstance(anchor.getEncoded());
+        ASN1Sequence params=ASN1Sequence.getInstance(info.getAlgorithm().getParameters());
+        String curve=ASN1ObjectIdentifier.getInstance(params.getObjectAt(0)).getId();
+        for(int i=1;i<=4;i++) {
+            if(curve.equals(KEY+"."+i)) return outer.getAlgorithm().getId().equals(SIG+"."+(i+1));
+        }
+        return false;
+    }
+
     static void install(String cases) throws Exception {
         for(String line:Files.readAllLines(Paths.get(cases))) {
             String[] f=line.split("\\|");

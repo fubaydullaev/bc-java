@@ -616,3 +616,25 @@ distribution points, reason coverage and delta lists. Run NamedInterop with mult
 
 The fixtures use public test keys and reserved names. They establish no
 production parameter assignments or hardware compatibility.
+
+### Signed algorithm parameters
+
+The public synthetic signed-parameters.vec rows contain profile index,
+case, target (0 CRL, 1 certificate) and signed DER hex separated by pipes.
+Groups of six use one synthetic self-signed anchor. Cases 0, 1 and 2 are
+absent parameters, explicit NULL and a different fixture profile,
+respectively. Both identifiers are identical in each signed object.
+The native provider test re-signed the changed bodies using public test
+scalar one and checked each under its expected digest before export.
+Only public certificates and CRLs are included. Fresh signatures can vary.
+
+The runner first verifies all 120 bodies independently of their labels.
+It then requires 40 accepts and 80 profile rejections. These mappings
+apply only to this isolated corpus and do not assign production domains.
+
+Compile SignedParameters.java alongside PkixExplicitInterop.java with the
+existing test classpath. Run in a fresh JVM with the compiled test classes
+first. The explicit guard checks both AlgorithmIdentifiers because the raw
+SignatureSpi receives the message and signature without the surrounding DER.
+
+    java -cp <test-classpath> SignedParameters multi-cases.vec signed-parameters.vec
